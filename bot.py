@@ -1,192 +1,123 @@
-import os
-import random
 import logging
+import os
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 
+# Enable logging
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
 )
 logger = logging.getLogger(__name__)
 
-BOT_TOKEN = os.getenv("BOT_TOKEN")
+# Environment Variables (Set these in Railway)
+BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_TELEGRAM_BOT_TOKEN")
+APP_URL = os.getenv("APP_URL", "https://your-platform-link.com")
+SUPPORT_URL = os.getenv("SUPPORT_URL", "https://t.me/your_support_username")
 
-MATCHES = {
-    "epl": (
-        "⚽ **Premier League — Match Center**\n\n"
-        "• **Arsenal vs Chelsea** — 22:30 (ICT)\n"
-        "  Form: W-W-D-W-L vs W-D-L-W-W\n"
-        "• **Man City vs Liverpool** — 01:00 (ICT)\n"
-        "  Form: W-W-W-D-W vs D-W-W-W-L\n\n"
-        "ស្ថិតិ និងព័ត៌មានក្រុមត្រូវបានធ្វើបច្ចុប្បន្នភាពរៀងរាល់ថ្ងៃ។"
-    ),
-    "ucl": (
-        "🏆 **Champions League — Match Center**\n\n"
-        "• **Real Madrid vs Bayern** — 03:00 (ICT)\n"
-        "  Key Focus: Midfield control & set-piece efficiency\n"
-        "• **Inter vs PSG** — 03:00 (ICT)\n"
-        "  Key Focus: Counter-attack pace & defensive shape"
-    ),
-}
+WELCOME_TEXT_TEMPLATE = (
+    "សួស្តី {first_name}! 👋\n\n"
+    "🏆 **សូមស្វាគមន៍មកកាន់ SB24**\n"
+    "មជ្ឈមណ្ឌលកម្សាន្តអនឡាញ 24 ម៉ោង ជាមួយប្រព័ន្ធស្វ័យប្រវត្តិរហ័សទាន់ចិត្ត និងសុវត្ថិភាពខ្ពស់។\n\n"
+    "🔹 សេវាកម្មបម្រើអតិថិជន 24/7\n"
+    "🔹 ប្រព័ន្ធដាក់-ដកប្រាក់រហ័សក្នុងរយៈពេល 1 នាទី\n"
+    "🔹 ហ្គេមកម្សាន្តសម្បូរបែប និងទំនើប\n\n"
+    "⚠️ *បញ្ជាក់៖ សេវាកម្មនេះសម្រាប់តែអ្នកដែលមានអាយុចាប់ពី 18 ឆ្នាំឡើងទៅប៉ុណ្ណោះ។*"
+)
 
-TRIVIA_BANK = [
-    {
-        "q": "ប្រទេសណាឈ្នះពាន FIFA World Cup ច្រើនជាងគេ?",
-        "opts": ["Brazil", "Germany", "Italy"],
-        "ans": "Brazil",
-    },
-    {
-        "q": "កីឡាបាល់ទាត់មួយក្រុមមានកីឡាករលើទីលានប៉ុន្មាននាក់?",
-        "opts": ["9", "11", "12"],
-        "ans": "11",
-    },
-    {
-        "q": "តើការប្រកួតបាល់ទាត់ស្តង់ដារមានរយៈពេលប៉ុន្មាននាទី?",
-        "opts": ["80 នាទី", "90 នាទី", "100 នាទី"],
-        "ans": "90 នាទី",
-    },
-]
-
-GAME_GUIDES = (
-    "🎮 **មគ្គុទ្ទេសក៍ហ្គេមកំសាន្ត (Game Guides)**\n\n"
-    "1. **Strategy & Puzzle Games:** ផ្តោតលើការគិតជាយុទ្ធសាស្ត្រ និងការគ្រប់គ្រងធនធាន។\n"
-    "2. **Sports Trivia:** ប្រមូលពិន្ទុពីការឆ្លើយសំណួរកីឡាប្រចាំថ្ងៃ។\n"
-    "3. **Arcade & Mini-Games:** លេងបានគ្រប់ពេល ងាយស្រួលយល់ និងរហ័ស។"
+TERMS_TEXT = (
+    "📜 **លក្ខខណ្ឌ និងគោលការណ៍ប្រើប្រាស់ (Terms & Policy)**\n\n"
+    "1. អ្នកប្រើប្រាស់ត្រូវមានអាយុចាប់ពី 18 ឆ្នាំឡើងទៅ។\n"
+    "2. រាល់ប្រតិបត្តិការទាំងអស់ត្រូវបានការពារដោយប្រព័ន្ធសុវត្ថិភាពស្តង់ដារ។\n"
+    "3. សូមលេងដោយការទទួលខុសត្រូវ។\n\n"
+    "ទំនាក់ទំនងផ្នែកជំនួយបច្ចេកទេស 24/7 ប្រសិនបើមានចម្ងល់។"
 )
 
 
-def main_menu_markup() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
+def build_home_keyboard() -> InlineKeyboardMarkup:
+    """Returns the main menu inline keyboard."""
+    keyboard = [
+        [InlineKeyboardButton("🎮 ចូលលេងកម្សាន្ត (Play Now)", url=APP_URL)],
         [
-            [
-                InlineKeyboardButton("⚽ តារាងកីឡា (Matches)", callback_data="menu:matches"),
-                InlineKeyboardButton("🎯 ហ្គេមសំណួរ (Trivia)", callback_data="trivia:new"),
-            ],
-            [
-                InlineKeyboardButton("🎮 មគ្គុទ្ទេសក៍ហ្គេម", callback_data="menu:guides"),
-                InlineKeyboardButton("📊 ពិន្ទុរបស់ខ្ញុំ", callback_data="menu:score"),
-            ],
-        ]
-    )
+            InlineKeyboardButton("💬 ផ្នែកបម្រើអតិថិជន 24h", url=SUPPORT_URL),
+            InlineKeyboardButton("ℹ️ អំពីយើង & គោលការណ៍", callback_data="terms"),
+        ],
+    ]
+    return InlineKeyboardMarkup(keyboard)
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Sends a clean welcome message compliant with Telegram Ad guidelines."""
     user = update.effective_user
-    score = context.user_data.get("score", 0)
-    text = (
-        f"សួស្តី {user.first_name}! 👋\n\n"
-        "🏆 **Komsan Game Club**\n"
-        "មជ្ឈមណ្ឌលតារាងប្រកួតកីឡា មគ្គុទ្ទេសក៍ហ្គេម និងហ្គេមសំណួរកំសាន្តនៅក្នុង Bot នេះ។\n\n"
-        f"⭐ ពិន្ទុបច្ចុប្បន្នរបស់អ្នក: **{score}**"
+    first_name = user.first_name if user and user.first_name else "អ្នកប្រើប្រាស់"
+    welcome_text = WELCOME_TEXT_TEMPLATE.format(first_name=first_name)
+
+    await update.message.reply_text(
+        welcome_text,
+        reply_markup=build_home_keyboard(),
+        parse_mode="Markdown",
     )
-    if update.message:
-        await update.message.reply_text(
-            text, reply_markup=main_menu_markup(), parse_mode="Markdown"
-        )
-    elif update.callback_query:
-        await update.callback_query.edit_message_text(
-            text, reply_markup=main_menu_markup(), parse_mode="Markdown"
-        )
 
 
-async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def play(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Direct link to the gaming platform."""
+    keyboard = [[InlineKeyboardButton("🎮 ចូលលេងកម្សាន្ត (Play Now)", url=APP_URL)]]
+    await update.message.reply_text(
+        "🎮 ចុចប៊ូតុងខាងក្រោមដើម្បីចូលទៅកាន់ប្រព័ន្ធ SB24:",
+        reply_markup=InlineKeyboardMarkup(keyboard),
+    )
+
+
+async def support(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Direct link to 24h customer support."""
+    keyboard = [[InlineKeyboardButton("💬 ផ្នែកបម្រើអតិថិជន 24h", url=SUPPORT_URL)]]
+    await update.message.reply_text(
+        "💬 ត្រូវការជំនួយ? ទាក់ទងក្រុមការងាររបស់យើង 24 ម៉ោង៖",
+        reply_markup=InlineKeyboardMarkup(keyboard),
+    )
+
+
+async def terms(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Shows terms and 18+ notice."""
+    await update.message.reply_text(TERMS_TEXT, parse_mode="Markdown")
+
+
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handles inline button callbacks."""
     query = update.callback_query
     await query.answer()
-    data = query.data
 
-    if data == "menu:home":
-        await start(update, context)
-
-    elif data == "menu:matches":
-        markup = InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton("🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League", callback_data="match:epl"),
-                    InlineKeyboardButton("🇪🇺 Champions League", callback_data="match:ucl"),
-                ],
-                [InlineKeyboardButton("🏠 ទំព័រដើម", callback_data="menu:home")],
-            ]
-        )
+    if query.data == "terms":
+        keyboard = [[InlineKeyboardButton("🔙 ត្រឡប់ក្រោយ (Back)", callback_data="back_home")]]
         await query.edit_message_text(
-            "⚽ **ជ្រើសរើសលីកកីឡាដើម្បីមើលតារាង និងស្ថិតិ:**",
-            reply_markup=markup,
+            text=TERMS_TEXT,
+            reply_markup=InlineKeyboardMarkup(keyboard),
             parse_mode="Markdown",
         )
 
-    elif data.startswith("match:"):
-        key = data.split(":", 1)[1]
-        markup = InlineKeyboardMarkup(
-            [
-                [InlineKeyboardButton("⬅️ ត្រឡប់ទៅជ្រើសរើសលីក", callback_data="menu:matches")],
-                [InlineKeyboardButton("🏠 ទំព័រដើម", callback_data="menu:home")],
-            ]
-        )
-        await query.edit_message_text(
-            MATCHES.get(key, "មិនមានទិន្នន័យ"), reply_markup=markup, parse_mode="Markdown"
-        )
+    elif query.data == "back_home":
+        user = update.effective_user
+        first_name = user.first_name if user and user.first_name else "អ្នកប្រើប្រាស់"
+        welcome_text = WELCOME_TEXT_TEMPLATE.format(first_name=first_name)
 
-    elif data == "menu:guides":
-        markup = InlineKeyboardMarkup(
-            [[InlineKeyboardButton("🏠 ទំព័រដើម", callback_data="menu:home")]]
-        )
         await query.edit_message_text(
-            GAME_GUIDES, reply_markup=markup, parse_mode="Markdown"
-        )
-
-    elif data == "menu:score":
-        score = context.user_data.get("score", 0)
-        markup = InlineKeyboardMarkup(
-            [
-                [InlineKeyboardButton("🎯 លេងហ្គេមសំណួរ", callback_data="trivia:new")],
-                [InlineKeyboardButton("🏠 ទំព័រដើម", callback_data="menu:home")],
-            ]
-        )
-        await query.edit_message_text(
-            f"📊 **ស្ថិតិពិន្ទុរបស់អ្នក**\n\nពិន្ទុសរុបបច្ចុប្បន្ន: **{score}** ពិន្ទុ",
-            reply_markup=markup,
+            text=welcome_text,
+            reply_markup=build_home_keyboard(),
             parse_mode="Markdown",
         )
-
-    elif data == "trivia:new":
-        q_item = random.choice(TRIVIA_BANK)
-        context.user_data["current_ans"] = q_item["ans"]
-        rows = [
-            [InlineKeyboardButton(opt, callback_data=f"trivia:ans:{opt}")]
-            for opt in q_item["opts"]
-        ]
-        rows.append([InlineKeyboardButton("🏠 ទំព័រដើម", callback_data="menu:home")])
-        await query.edit_message_text(
-            f"🎯 **សំណួរកីឡា**\n\n{q_item['q']}",
-            reply_markup=InlineKeyboardMarkup(rows),
-            parse_mode="Markdown",
-        )
-
-    elif data.startswith("trivia:ans:"):
-        picked = data.split(":", 2)[2]
-        correct = context.user_data.get("current_ans")
-        if picked == correct:
-            context.user_data["score"] = context.user_data.get("score", 0) + 10
-            msg = f"✅ **ត្រឹមត្រូវ!** (+10 ពិន្ទុ)\nចម្លើយគឺ: **{correct}**"
-        else:
-            msg = f"❌ **មិនទាន់ត្រឹមត្រូវទេ**\nចម្លើយត្រឹមត្រូវគឺ: **{correct}**"
-
-        markup = InlineKeyboardMarkup(
-            [
-                [InlineKeyboardButton("🔄 សំណួរបន្ទាប់", callback_data="trivia:new")],
-                [InlineKeyboardButton("🏠 ទំព័រដើម", callback_data="menu:home")],
-            ]
-        )
-        await query.edit_message_text(msg, reply_markup=markup, parse_mode="Markdown")
 
 
 def main() -> None:
-    if not BOT_TOKEN:
-        raise ValueError("BOT_TOKEN is not set.")
-    app = Application.builder().token(BOT_TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CallbackQueryHandler(callbacks))
-    logger.info("Bot running...")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+    """Start the bot."""
+    application = Application.builder().token(BOT_TOKEN).build()
+
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("play", play))
+    application.add_handler(CommandHandler("support", support))
+    application.add_handler(CommandHandler("terms", terms))
+    application.add_handler(CallbackQueryHandler(button_handler))
+
+    # Run the bot using polling (best for simple Railway worker deployments)
+    application.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
 if __name__ == "__main__":
